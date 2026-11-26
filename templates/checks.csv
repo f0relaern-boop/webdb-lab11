@@ -1,0 +1,7 @@
+test_id,fixture,action,expected_http,expected_db,actual_http,actual_db,result
+T-OK,users+projects+tasks,create project→task→comment,n/a,3 rows added,n/a,INSERT 0 3 / 0 2 / 0 2,PASS
+T-01,projects id=1,insert task project_id=999,n/a,FK violation,n/a,tasks_project_id_fkey,PASS
+T-02,projects id=1,insert task status=unknown,n/a,CHECK violation,n/a,tasks_status_check,PASS
+T-03,projects id=1,insert task priority=0,n/a,CHECK violation,n/a,tasks_priority_check,PASS
+T-04,tasks id=1,insert comment body='',n/a,CHECK violation,n/a,task_comments_body_check,PASS
+T-05,projects id=1,insert task assignee_id=999,n/a,FK violation,n/a,tasks_assignee_id_fkey,PASS
