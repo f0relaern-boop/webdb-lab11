@@ -5,3 +5,6 @@ T-02,projects id=1,insert task status=unknown,n/a,CHECK violation,n/a,tasks_stat
 T-03,projects id=1,insert task priority=0,n/a,CHECK violation,n/a,tasks_priority_check,PASS
 T-04,tasks id=1,insert comment body='',n/a,CHECK violation,n/a,task_comments_body_check,PASS
 T-05,projects id=1,insert task assignee_id=999,n/a,FK violation,n/a,tasks_assignee_id_fkey,PASS
+T-06,projects owner=1 name=Alpha,insert duplicate project name,n/a,UNIQUE violation,n/a,projects_owner_name_key,PASS
+T-07,projects id=1,insert task without title,n/a,NOT NULL violation,n/a,not-null (tasks.title),PASS
+T-08,tasks id=1 + history row,delete task with history,n/a,FK violation,n/a,task_history_task_id_fkey,PASS

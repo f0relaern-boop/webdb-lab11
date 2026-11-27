@@ -1,7 +1,8 @@
 invariant_id,rule,mechanism,affected_operation,test_id
-I-1,Задача не может существовать без проекта,NOT NULL + FOREIGN KEY (tasks.project_id),INSERT INTO app.tasks,T-01
-I-2,Приоритет задачи должен быть от 1 до 5,CHECK (priority BETWEEN 1 AND 5),INSERT/UPDATE app.tasks,T-03
-I-3,Статус задачи из допустимого набора,CHECK (status IN ('todo','in_progress','done','cancelled')),INSERT/UPDATE app.tasks,T-02
-I-4,Исполнитель должен существовать,FOREIGN KEY (tasks.assignee_id),INSERT INTO app.tasks,T-05
-I-5,Комментарий не может быть пустым,NOT NULL + CHECK (length(body) > 0),INSERT INTO app.task_comments,T-04
-I-6,Версия задачи монотонно растёт,Оптимистическая блокировка через version в транзакции (HTTP 409),PATCH /tasks/{id},T-CONC-01
+I-1,Обязательность связи: задача не существует без проекта,NOT NULL + FK tasks_project_id_fkey,INSERT INTO app.tasks,T-01
+I-2,Уникальность бизнес-объекта: название проекта уникально в пределах владельца,UNIQUE projects_owner_name_key,INSERT INTO app.projects,T-06
+I-3,Граница значения: приоритет задачи в диапазоне 1-5,CHECK tasks_priority_check,INSERT/UPDATE app.tasks,T-03
+I-4,Обязательность поля: заголовок задачи не может отсутствовать,NOT NULL tasks.title,INSERT INTO app.tasks,T-07
+I-5,Сохранность истории: задачу с записями переходов нельзя удалить,FK task_history_task_id_fkey без ON DELETE CASCADE,DELETE FROM app.tasks,T-08
+I-6,Правило доступа: изменять задачу может только участник проекта,Проверка owner_id и assignee_id через lab_user() в приложении,PATCH /tasks/{id},T-AUTH-01
+I-7,Конкурентная операция: устаревшее изменение не затирает новое,Условный UPDATE по ожидаемой version + проверка числа строк,PATCH /tasks/{id},T-CONC-01
