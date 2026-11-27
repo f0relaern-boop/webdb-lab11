@@ -1,1 +1,2 @@
-lab_version,reused_result,kr_addition,evidence_file,verification
+lab_version,addition_for_kr,evidence
+lab1,Расширение до 6-8 сущностей (project_members, task_assignments, task_labels) и завершение второго сценария — назначение исполнителя с просмотром списка задач с исполнителями и последним комментарием; исследование OFFSET против курсорной пагинации (вариант 11),starter/db/migrations/001_schema.sql; templates/invariants.csv; templates/checks.csv; starter/db/access_paths.md
