@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<diagram version="1" name="MyDiagram.erd">
+	<entities>
+		<data-source id="sqlite_jdbc-1a07a9ca77a-29c99266d7f9eae5">
+			<entity id="1" name="users" fq-name="users" order="0" x="197" y="40"/>
+			<entity id="2" name="users_roles" fq-name="users_roles" order="1" x="40" y="90"/>
+			<entity id="3" name="airport" fq-name="airport" order="2" x="187" y="280"/>
+		</data-source>
+	</entities>
+	<relations>
+		<relation name="FK_users_roles_users_2" fq-name="users_roles.FK_users_roles_users_2" type="fk" pk-ref="1" fk-ref="2"/>
+	</relations>
+</diagram>
