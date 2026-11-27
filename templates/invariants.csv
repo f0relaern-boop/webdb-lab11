@@ -1,1 +1,7 @@
 invariant_id,rule,mechanism,affected_operation,test_id
+I-1,Задача не может существовать без проекта,NOT NULL + FOREIGN KEY (tasks.project_id),INSERT INTO app.tasks,T-01
+I-2,Приоритет задачи должен быть от 1 до 5,CHECK (priority BETWEEN 1 AND 5),INSERT/UPDATE app.tasks,T-03
+I-3,Статус задачи из допустимого набора,CHECK (status IN ('todo','in_progress','done','cancelled')),INSERT/UPDATE app.tasks,T-02
+I-4,Исполнитель должен существовать,FOREIGN KEY (tasks.assignee_id),INSERT INTO app.tasks,T-05
+I-5,Комментарий не может быть пустым,NOT NULL + CHECK (length(body) > 0),INSERT INTO app.task_comments,T-04
+I-6,Версия задачи монотонно растёт,Оптимистическая блокировка через version в транзакции (HTTP 409),PATCH /tasks/{id},T-CONC-01
