@@ -1,16 +1,19 @@
 # Проверки контракта ЛР 2 — вариант 11 (управление проектами и задачами)
 
-Дата выполнения: 2026-11-28. Фикстуры: db/seeds/001_fixtures.sql
-(3 пользователя, 2 проекта, 10 задач, 3 комментария, 1 запись истории).
+Дата выполнения: 2026-11-28.
+Фикстуры: db/seeds/001_fixtures.sql (3 пользователя, 2 проекта, 10 задач,
+6 комментариев, 1 запись истории; 5 составных объектов — задачи 1, 2, 3, 4, 5).
 Базовый адрес: http://127.0.0.1:8080
 
-| ID | Запрос | HTTP факт | Тело / проверяемое поле | Проверка в БД | Итог |
-|----|--------|-----------|--------------------------|----------------|------|
+## Восемь проверок API
+
+| ID | Запрос | HTTP | Тело / проверяемое поле | Проверка в БД | Итог |
+|----|--------|------|--------------------------|----------------|------|
 | C-01 | GET /health/db | 200 | status=ok, database=available | — | PASS |
-| C-02 | GET /projects/1/tasks | 200 | tasks[].id = [6,5,4,3,2,1] | SELECT id FROM app.tasks WHERE project_id=1 ORDER BY created_at DESC, id DESC — совпадает | PASS |
-| C-03 | GET /projects/1/tasks?status=done&assignee_id=2 | 200 | tasks=[] | тот же SELECT + AND status='done' AND assignee_id=2 → 0 строк | PASS |
+| C-02 | GET /projects/1/tasks | 200 | tasks[].id = [6,5,4,3,2,1] | SELECT id ... ORDER BY created_at DESC, id DESC — совпадает | PASS |
+| C-03 | GET /projects/1/tasks?status=done&assignee_id=2 | 200 | tasks=[] | тот же SELECT + фильтры → 0 строк | PASS |
 | C-04 | GET /tasks/9999 | 404 | error=task_not_found | SELECT count(*) WHERE id=9999 → 0 | PASS |
-| C-05 | POST /projects/1/tasks {"title":"Составная задача","comments":["первый комментарий","второй комментарий"]} | 201 | task_id=11, comments=2 | count(tasks) 10→11; count(task_comments) 3→5, оба с task_id=11 | PASS |
+| C-05 | POST /projects/1/tasks {"title":"Составная задача","comments":["первый","второй"]} | 201 | task_id=11, comments=2 | count(tasks) 10→11; count(task_comments) 6→8 | PASS |
 | C-06 | POST /projects/1/tasks {"title":"Плохой приоритет","priority":9} | 422 | error=priority_out_of_range | count(tasks)=11 без изменений | PASS |
 | C-07a | GET /projects/1/tasks?limit=0 | 422 | error=limit_out_of_range | — | PASS |
 | C-07b | GET /projects/1/tasks?sort=random | 422 | error=unknown_sort | — | PASS |
@@ -24,11 +27,12 @@
 
 | Момент | count(tasks) | count(task_comments) |
 |--------|--------------|----------------------|
-| До запроса | 11 | 5 |
-| После ответа 422 | 11 | 5 |
+| До запроса | 11 | 8 |
+| После ответа 422 | 11 | 8 |
 
-SELECT id FROM app.tasks WHERE title='Откат';             → 0 строк
-SELECT id FROM app.task_comments WHERE body='валидный';   → 0 строк
+Запросы следов, выполненные в прогоне C-08 (вернули 0 строк):
+SELECT id FROM app.tasks WHERE title='Откат';            -> 0 строк
+SELECT id FROM app.task_comments WHERE body='валидный';  -> 0 строк
 
 Задача и успешно вставленный первый комментарий откатились целиком (ROLLBACK).
 
@@ -36,3 +40,45 @@ SELECT id FROM app.task_comments WHERE body='валидный';   → 0 стро
 
 Задача читается по PK, комментарии — одним SELECT по task_id
 (ORDER BY created_at, id). Два запроса независимо от числа комментариев — нет N+1.
+
+## Разделение ролей
+
+| Действие | Роль | Результат |
+|----------|------|-----------|
+| CREATE TABLE app.evil | web_app | ERROR: permission denied for schema app |
+| ALTER TABLE app.tasks | web_app | ERROR: must be owner of table tasks |
+| SELECT count(*) FROM app.tasks | web_app | 10 (чтение разрешено) |
+| SELECT count(*) FROM app.tasks | lab_owner | 10 (владелец видит объекты) |
+
+Приложение может читать и изменять данные, но не структуру схемы.
+
+## Сохранность данных после перезапуска
+
+| Момент | count(tasks) | count(task_comments) |
+|--------|--------------|----------------------|
+| До docker compose down | 10 | 6 |
+| После docker compose up -d | 10 | 6 |
+
+diff /tmp/before.json /tmp/after.json -> пустой вывод (IDENTICAL).
+Данные хранятся в именованном томе pgdata и переживают остановку контейнеров.
+
+## Чистое развёртывание
+
+Команды запуска отдельной копии на портах 18080/55442:
+WEB_PORT=18080 DB_PORT=55442 docker compose -p webdb-check up -d --build
+WEB_PORT=18080 DB_PORT=55442 docker compose -p webdb-check run --rm migrate
+WEB_PORT=18080 DB_PORT=55442 docker compose -p webdb-check exec -T db psql -v ON_ERROR_STOP=1 -U lab_admin -d webdb < db/seeds/001_fixtures.sql
+
+Результат: миграции применены, фикстуры вставлены, /health/db на 18080 отвечает 200.
+Проект разворачивается с нуля по README без знания локальных путей автора.
+Остановка: docker compose -p webdb-check down (основной проект не затронут).
+
+## Версии образов
+
+| Образ | IMAGE ID | Размер | Создан |
+|-------|----------|--------|--------|
+| postgres:18 | c69930380214 | 670MB | 4 days ago |
+| webdb-student-web:latest | aeccda831fbb | 744MB | 2 days ago |
+
+Данные актуальны на момент выполнения ЛР 2 (2026-11-28).
+Конфигурация без секретов: .env.example коммитится, .env исключён из Git через .gitignore.
