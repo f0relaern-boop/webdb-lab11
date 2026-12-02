@@ -22,8 +22,8 @@ web_app|f|f|f
  Container webdb-student-db-1 Running 
  Container webdb-student-db-1 Waiting 
  Container webdb-student-db-1 Healthy 
- Container webdb-student-migrate-run-b89fc66616e2 Creating 
- Container webdb-student-migrate-run-b89fc66616e2 Created 
+ Container webdb-student-migrate-run-4f3cc4c2df10 Creating 
+ Container webdb-student-migrate-run-4f3cc4c2df10 Created 
 NOTICE:  relation "schema_migrations" already exists, skipping
 CREATE TABLE
 REVOKE
@@ -74,6 +74,6 @@ ERROR:  must be owner of table tasks
 ```
 CONTAINER             REPOSITORY          TAG                 PLATFORM            IMAGE ID            SIZE                CREATED
 webdb-student-db-1    postgres            18                  linux/amd64         c69930380214        670MB               8 days ago
-webdb-student-web-1   <none>              <none>              unknown             aeccda831fbb        0B                  N/A
+webdb-student-web-1   webdb-student-web   latest              linux/amd64         0b7be9462dc1        744MB               4 days ago
 sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b postgres@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
 ```
