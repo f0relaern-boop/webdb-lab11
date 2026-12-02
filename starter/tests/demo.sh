@@ -1,71 +1,101 @@
 #!/usr/bin/env bash
-set -euo pipefail
-[[ -f compose.yaml && -d db/migrations ]] || { echo "Запусти из каталога starter"; exit 1; }
-BASE="http://127.0.0.1:8080"
-MODE="${1:-full}"
+# Демонстрация ЛР 2 - вариант 11 (управление проектами и задачами)
+# Запуск: bash tests/demo.sh
 
-section() { echo; echo "===== $1 ====="; }
-run() { echo; echo "\$ $1"; eval "$1" 2>&1 | sed 's/^/    /'; }
+cd "$(dirname "$0")/.." || { echo "Не найден каталог starter"; exit 1; }
 
-if [[ "$MODE" == "clean" ]]; then
-  section "ЧИСТОЕ РАЗВЁРТЫВАНИЕ — webdb-clean, порты 18080/55442"
-  export WEB_PORT=18080 DB_PORT=55442
-  run "docker compose -p webdb-clean up -d --build"
-  run "docker compose -p webdb-clean run --rm migrate"
-  run "docker compose -p webdb-clean exec -T db psql -q -v ON_ERROR_STOP=1 -U lab_admin -d webdb < db/seeds/001_fixtures.sql"
-  sleep 5
-  run "curl -s -w ' [%{http_code}]\n' http://127.0.0.1:18080/health/db"
-  run "COMPOSE_PROJECT_NAME=webdb-clean bash tests/checks_lab2.sh http://127.0.0.1:18080"
-  run "docker compose -p webdb-clean down"
-  unset WEB_PORT DB_PORT
-  exit 0
-fi
+echo
+echo "============================================================"
+echo "  ПОДГОТОВКА. Стенд и фикстуры"
+echo "============================================================"
+docker compose up -d
+sleep 3
+curl -s -o /dev/null -w 'health/db HTTP %{http_code}\n' http://127.0.0.1:8080/health/db
+docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U lab_admin -d webdb < db/seeds/001_fixtures.sql > /dev/null
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT (SELECT count(*) FROM app.users) AS users, (SELECT count(*) FROM app.projects) AS projects, (SELECT count(*) FROM app.tasks) AS tasks, (SELECT count(*) FROM app.task_comments) AS comments;"
 
-section "ПОДГОТОВКА"
-run "docker compose up -d"
-sleep 4
-run "curl -s -o /dev/null -w 'health/db HTTP %{http_code}\n' $BASE/health/db"
-run "docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U lab_admin -d webdb < db/seeds/001_fixtures.sql"
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT (SELECT count(*) FROM app.users) AS users, (SELECT count(*) FROM app.projects) AS projects, (SELECT count(*) FROM app.tasks) AS tasks, (SELECT count(*) FROM app.task_comments) AS comments;\""
+echo
+echo "============================================================"
+echo "  ЗАДАНИЕ 2.1. ОКРУЖЕНИЕ И РОЛИ"
+echo "============================================================"
+echo "-- Версия PostgreSQL"
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT version();"
+echo "-- Каталог данных"
+docker compose exec -T db psql -U lab_admin -d webdb -t -c "SHOW data_directory;"
+echo "-- Три роли"
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname IN ('lab_admin','lab_owner','web_app') ORDER BY 1;"
+echo "-- web_app НЕ может создать таблицу"
+docker compose exec -T db psql -U web_app -d webdb -c "CREATE TABLE app.evil(id int);"
+echo "-- web_app НЕ может ALTER"
+docker compose exec -T db psql -U web_app -d webdb -c "ALTER TABLE app.tasks ADD COLUMN hacked text;"
+echo "-- web_app МОЖЕТ читать"
+docker compose exec -T db psql -U web_app -d webdb -c "SELECT count(*) FROM app.tasks;"
 
-section "2.1. ОКРУЖЕНИЕ И РОЛИ"
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT version();\""
-run "docker compose exec -T db psql -U lab_admin -d webdb -t -c \"SHOW data_directory;\""
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT rolname, rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname IN ('lab_admin','lab_owner','web_app') ORDER BY 1;\""
-run "docker compose exec -T db psql -U web_app -d webdb -c \"CREATE TABLE app.evil(id int);\""
-run "docker compose exec -T db psql -U web_app -d webdb -c \"ALTER TABLE app.tasks ADD COLUMN hacked text;\""
-run "docker compose exec -T db psql -U web_app -d webdb -c \"SELECT count(*) FROM app.tasks;\""
+echo
+echo "============================================================"
+echo "  ЗАДАНИЕ 2.2. МИГРАЦИИ И ФИКСТУРЫ"
+echo "============================================================"
+echo "-- Повторный запуск миграций (идемпотентность)"
+docker compose run --rm migrate
+echo "-- История применения"
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT version, applied_at FROM app.schema_migrations ORDER BY version;"
+echo "-- Стабильная сортировка (tie-breaker)"
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT id, created_at, assignee_id, priority FROM app.tasks WHERE project_id=1 ORDER BY created_at DESC, id DESC;"
 
-section "2.2. МИГРАЦИИ И ФИКСТУРЫ"
-run "docker compose run --rm migrate"
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT version, applied_at FROM app.schema_migrations ORDER BY version;\""
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT id, created_at, assignee_id, priority FROM app.tasks WHERE project_id=1 ORDER BY created_at DESC, id DESC;\""
+echo
+echo "============================================================"
+echo "  ЗАДАНИЕ 2.3. СПИСОК, СОСТАВНОЙ ОБЪЕКТ, СОЗДАНИЕ"
+echo "============================================================"
+echo "-- GET список задач проекта 1 (порядок 6,5,4,3,2,1)"
+curl -s 'http://127.0.0.1:8080/projects/1/tasks' | head -c 300; echo
+echo "-- GET фильтр без результатов"
+curl -s -w ' [%{http_code}]\n' 'http://127.0.0.1:8080/projects/1/tasks?status=done&assignee_id=2'
+echo "-- GET составной объект (задача + комментарии)"
+curl -s -w ' [%{http_code}]\n' 'http://127.0.0.1:8080/tasks/1'
+echo "-- POST создание задачи с двумя комментариями"
+curl -s -w ' [%{http_code}]\n' -X POST 'http://127.0.0.1:8080/projects/1/tasks' -H 'Content-Type: application/json' -d '{"title":"Демо","comments":["к1","к2"]}'
 
-section "2.3. СПИСОК, СОСТАВНОЙ ОБЪЕКТ, СОЗДАНИЕ"
-run "curl -s \"$BASE/projects/1/tasks\" | head -c 300; echo"
-run "curl -s -w ' [%{http_code}]\n' \"$BASE/projects/1/tasks?status=done&assignee_id=2\""
-run "curl -s -w ' [%{http_code}]\n' \"$BASE/tasks/1\""
-run "curl -s -w ' [%{http_code}]\n' -X POST \"$BASE/projects/1/tasks\" -H 'Content-Type: application/json' -d '{\"title\":\"Демо\",\"comments\":[\"к1\",\"к2\"]}'"
+echo
+echo "============================================================"
+echo "  ЗАДАНИЕ 2.4. ПАРАМЕТРИЗОВАННЫЙ SQL"
+echo "============================================================"
+echo "-- Модуль работы с данными"
+wc -l src/tasks.php
+echo "-- Маркеры безопасности (prepare, bindValue, sortMap, ctype_digit, rollBack)"
+grep -nE 'prepare|bindValue|sortMap|ctype_digit|beginTransaction|rollBack' src/tasks.php public/index.php | head -15
 
-section "2.4. ПАРАМЕТРИЗОВАННЫЙ SQL"
-run "wc -l src/tasks.php"
-run "grep -nE 'prepare|bindValue|sortMap|ctype_digit|error_log|beginTransaction|rollBack|23514' public/index.php src/tasks.php | head -15"
+echo
+echo "============================================================"
+echo "  ЗАДАНИЕ 2.5. ТРАНЗАКЦИЯ И ПОЛНЫЙ ОТКАТ"
+echo "============================================================"
+echo "-- Состояние ДО"
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT (SELECT count(*) FROM app.tasks) AS tasks, (SELECT count(*) FROM app.task_comments) AS comments;"
+echo "-- Отправка: первый коммент валидный, второй пустой"
+curl -s -w ' [%{http_code}]\n' -X POST 'http://127.0.0.1:8080/projects/1/tasks' -H 'Content-Type: application/json' -d '{"title":"Откат","comments":["валидный",""]}'
+echo "-- Состояние ПОСЛЕ (счётчики те же, следов нет)"
+docker compose exec -T db psql -U lab_admin -d webdb -c "SELECT (SELECT count(*) FROM app.tasks) AS tasks, (SELECT count(*) FROM app.task_comments) AS comments, (SELECT count(*) FROM app.tasks WHERE title='Откат') AS trace_task, (SELECT count(*) FROM app.task_comments WHERE body='валидный') AS trace_comment;"
+echo "-- Корректный POST после ошибки"
+curl -s -w ' [%{http_code}]\n' -X POST 'http://127.0.0.1:8080/projects/1/tasks' -H 'Content-Type: application/json' -d '{"title":"После отката","comments":["ок"]}'
 
-section "2.5. ТРАНЗАКЦИЯ И ПОЛНЫЙ ОТКАТ"
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT (SELECT count(*) FROM app.tasks) AS tasks, (SELECT count(*) FROM app.task_comments) AS comments;\""
-run "curl -s -w ' [%{http_code}]\n' -X POST \"$BASE/projects/1/tasks\" -H 'Content-Type: application/json' -d '{\"title\":\"Откат\",\"comments\":[\"валидный\",\"\"]}'"
-run "docker compose exec -T db psql -U lab_admin -d webdb -c \"SELECT (SELECT count(*) FROM app.tasks) AS tasks, (SELECT count(*) FROM app.task_comments) AS comments, (SELECT count(*) FROM app.tasks WHERE title='Откат') AS trace_task, (SELECT count(*) FROM app.task_comments WHERE body='валидный') AS trace_comment;\""
-run "curl -s -w ' [%{http_code}]\n' -X POST \"$BASE/projects/1/tasks\" -H 'Content-Type: application/json' -d '{\"title\":\"После отката\",\"comments\":[\"ок\"]}'"
-
-section "2.6. ПРОВЕРКИ И СОХРАННОСТЬ"
-run "curl -s -w ' [%{http_code}]\n' \"$BASE/tasks/9999\""
-run "curl -s -w ' [%{http_code}]\n' -X POST \"$BASE/projects/1/tasks\" -H 'Content-Type: application/json' -d '{\"title\":\"Плохой приоритет\",\"priority\":9}'"
-run "curl -s -w ' [%{http_code}]\n' \"$BASE/projects/1/tasks?limit=0\""
-run "curl -s -w ' [%{http_code}]\n' -X POST \"$BASE/tasks/1/comments\" -H 'Content-Type: application/json' -d '{\"body\":\"подмена\",\"author_id\":3}'"
-run "bash tests/checks_lab2.sh"
-if [[ "$MODE" != "fast" ]]; then
-  run "bash tests/checks_lab2_restart.sh"
-fi
-run "git rev-parse HEAD lab2"
-run "git ls-remote origin refs/tags/lab2"
-run "git -C .. check-ignore -v starter/.env starter/evidence/lab2/body.json"
+echo
+echo "============================================================"
+echo "  ЗАДАНИЕ 2.6. ПРОВЕРКИ И СОХРАННОСТЬ"
+echo "============================================================"
+echo "-- 404 на отсутствующую задачу"
+curl -s -w ' [%{http_code}]\n' 'http://127.0.0.1:8080/tasks/9999'
+echo "-- 404 на несуществующий проект"
+curl -s -w ' [%{http_code}]\n' 'http://127.0.0.1:8080/projects/999/tasks'
+echo "-- 422 неверный приоритет"
+curl -s -w ' [%{http_code}]\n' -X POST 'http://127.0.0.1:8080/projects/1/tasks' -H 'Content-Type: application/json' -d '{"title":"Плохой","priority":9}'
+echo "-- 422 подмена author_id"
+curl -s -w ' [%{http_code}]\n' -X POST 'http://127.0.0.1:8080/tasks/1/comments' -H 'Content-Type: application/json' -d '{"body":"подмена","author_id":3}'
+echo "-- Полный прогон 25 проверок"
+bash tests/checks_lab2.sh
+echo "-- Фиксация версии"
+git rev-parse HEAD lab2
+git ls-remote origin refs/tags/lab2
+echo
+echo "============================================================"
+echo "  ДЕМОНСТРАЦИЯ ЗАВЕРШЕНА"
+echo "============================================================"
+echo

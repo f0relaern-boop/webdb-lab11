@@ -22,8 +22,8 @@ web_app|f|f|f
  Container webdb-student-db-1 Running 
  Container webdb-student-db-1 Waiting 
  Container webdb-student-db-1 Healthy 
- Container webdb-student-migrate-run-4f3cc4c2df10 Creating 
- Container webdb-student-migrate-run-4f3cc4c2df10 Created 
+ Container webdb-student-migrate-run-fc27d50d1fcc Creating 
+ Container webdb-student-migrate-run-fc27d50d1fcc Created 
 NOTICE:  relation "schema_migrations" already exists, skipping
 CREATE TABLE
 REVOKE
