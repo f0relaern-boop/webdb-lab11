@@ -1,3 +1,2 @@
 .env
-evidence/*
-!evidence/.gitkeep
+evidence/lab2/body.json

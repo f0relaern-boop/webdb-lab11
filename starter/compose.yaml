@@ -24,6 +24,7 @@ services:
       DB_HOST: db
       DB_NAME: webdb
       DB_USER: web_app
+      APP_USER_ID: ${APP_USER_ID:-1}
       DB_PASSWORD: ${APP_DB_PASSWORD:?run tools/init-env.sh}
       LAB_USER_TOKEN: ${LAB_USER_TOKEN:?run tools/init-env.sh}
       LAB_OTHER_TOKEN: ${LAB_OTHER_TOKEN:?run tools/init-env.sh}

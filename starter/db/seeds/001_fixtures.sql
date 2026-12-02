@@ -57,4 +57,5 @@ SELECT setval(pg_get_serial_sequence('app.tasks','id'),         (SELECT max(id) 
 SELECT setval(pg_get_serial_sequence('app.task_comments','id'), (SELECT max(id) FROM app.task_comments));
 SELECT setval(pg_get_serial_sequence('app.task_history','id'),  (SELECT max(id) FROM app.task_history));
 
+UPDATE app.tasks SET description = 'Описание задачи 1' WHERE id = 1;
 COMMIT;
