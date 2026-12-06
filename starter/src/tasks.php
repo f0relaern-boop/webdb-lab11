@@ -70,3 +70,53 @@ function comment_add(PDO $pdo, int $tid, int $author, string $body): int {
     $s->execute();
     return (int)$s->fetchColumn();
 }
+
+function task_project_owner(PDO $pdo, int $tid): ?int {
+    $s = $pdo->prepare('SELECT p.owner_id FROM app.tasks t JOIN app.projects p ON p.id=t.project_id WHERE t.id=:id');
+    $s->execute(['id' => $tid]);
+    $v = $s->fetchColumn();
+    return $v === false ? null : (int)$v;
+}
+
+function task_accessible(array $task, int $owner, array $u): bool {
+    return $u['role'] === 'manager'
+        || (int)$u['id'] === $owner
+        || ($task['assignee_id'] !== null && (int)$task['assignee_id'] === (int)$u['id']);
+}
+
+function project_participant(PDO $pdo, int $pid, array $u): bool {
+    if ($u['role'] === 'manager') { return true; }
+    $s = $pdo->prepare('SELECT 1 FROM app.projects WHERE id=:id AND owner_id=:u');
+    $s->execute(['id' => $pid, 'u' => $u['id']]);
+    if ($s->fetchColumn() !== false) { return true; }
+    $s = $pdo->prepare('SELECT 1 FROM app.tasks WHERE project_id=:p AND assignee_id=:u LIMIT 1');
+    $s->execute(['p' => $pid, 'u' => $u['id']]);
+    return $s->fetchColumn() !== false;
+}
+
+// Критическая операция: условный UPDATE по ожидаемой версии + история одной транзакцией.
+function task_change_status(PDO $pdo, int $id, int $expected, string $new, int $by): array {
+    $pdo->beginTransaction();
+    try {
+        $s = $pdo->prepare('SELECT status FROM app.tasks WHERE id=:id AND version=:v');
+        $s->execute(['id' => $id, 'v' => $expected]);
+        $from = $s->fetchColumn();
+        if ($from === false) { $pdo->rollBack(); return ['conflict' => true]; }
+
+        $u = $pdo->prepare('UPDATE app.tasks SET status=:s, version=version+1, updated_at=clock_timestamp()
+                            WHERE id=:id AND version=:v RETURNING id, version, status');
+        $u->execute(['s' => $new, 'id' => $id, 'v' => $expected]);
+        $row = $u->fetch();
+        if ($row === false) { $pdo->rollBack(); return ['conflict' => true]; }
+
+        $h = $pdo->prepare('INSERT INTO app.task_history (task_id, from_status, to_status, changed_by)
+                            VALUES (:t, :f, :to, :b)');
+        $h->execute(['t' => $id, 'f' => $from, 'to' => $new, 'b' => $by]);
+        $pdo->commit();
+        return ['conflict' => false, 'id' => (int)$row['id'], 'version' => (int)$row['version'],
+                'from_status' => $from, 'to_status' => $row['status']];
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
+}

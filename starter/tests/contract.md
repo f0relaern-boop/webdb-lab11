@@ -119,3 +119,16 @@ C-05 создаёт задачу 11 и два комментария (11/8), C-0
 Итоговый воспроизводимый прогон 2026-12-02 (tests/checks_lab2.sh) каждый раз начинает
 с пересоздания фикстур 10/6 и завершается при 12/10: C-05 → 11/8, C-08f → 12/10.
 Фактические значения текущего прогона — evidence/lab2/checks.md.
+
+## ЛР 4 — доступ и критическая операция
+Все предметные маршруты требуют Authorization: Bearer <token> (LAB_USER_TOKEN id=1 user,
+LAB_OTHER_TOKEN id=2 user, LAB_MANAGER_TOKEN id=3 manager). Без токена / неверный токен -> 401.
+Действительные токены не публикуются в отчёте, Git и журналах.
+Права: user — задачи, где assignee=я или owner проекта=я; manager — любые.
+Несуществующий объект -> 404; существующий чужой -> 403 (правило закреплено).
+Поля owner_id/assignee_id/changed_by/author_id в теле запрещены -> 422 field_not_allowed.
+PATCH /tasks/{id}: тело {"status": todo|in_progress|done|cancelled, "version": int>=1}.
+Успех -> 200 {version+1, from_status, to_status}; устаревшая версия -> 409 version_conflict;
+переход в тот же статус -> 422 same_status_transition (CHECK, полный откат).
+Изоляция READ COMMITTED; lock_timeout='3s', statement_timeout='5s'; после тайм-аута ROLLBACK.
+Конкуренция синхронизирована пошагово (сентинел), случайные задержки не используются.
