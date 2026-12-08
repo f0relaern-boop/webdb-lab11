@@ -1,3 +1,5 @@
 .env
 evidence/*
 !evidence/.gitkeep
+!evidence/lab5/
+!evidence/lab5/**

@@ -1,0 +1,18 @@
+db_standby-1  | waiting for checkpoint
+db_standby-1  | 31693/31693 kB (100%), 0/1 tablespace
+db_standby-1  | 31693/31693 kB (100%), 1/1 tablespace
+db_standby-1  | 
+db_standby-1  | PostgreSQL Database directory appears to contain a database; Skipping initialization
+db_standby-1  | 
+db_standby-1  | 2026-12-08 18:14:32.116 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+db_standby-1  | 2026-12-08 18:14:32.116 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+db_standby-1  | 2026-12-08 18:14:32.116 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+db_standby-1  | 2026-12-08 18:14:32.121 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+db_standby-1  | 2026-12-08 18:14:32.128 UTC [42] LOG:  database system was interrupted; last known up at 2026-12-08 18:14:31 UTC
+db_standby-1  | 2026-12-08 18:14:32.371 UTC [42] LOG:  starting backup recovery with redo LSN 0/2000028, checkpoint LSN 0/2000080, on timeline ID 1
+db_standby-1  | 2026-12-08 18:14:32.371 UTC [42] LOG:  entering standby mode
+db_standby-1  | 2026-12-08 18:14:32.375 UTC [42] LOG:  redo starts at 0/2000028
+db_standby-1  | 2026-12-08 18:14:32.378 UTC [42] LOG:  completed backup recovery with redo LSN 0/2000028 and end LSN 0/2000120
+db_standby-1  | 2026-12-08 18:14:32.378 UTC [42] LOG:  consistent recovery state reached at 0/2000120
+db_standby-1  | 2026-12-08 18:14:32.378 UTC [1] LOG:  database system is ready to accept read-only connections
+db_standby-1  | 2026-12-08 18:14:32.394 UTC [43] LOG:  started streaming WAL from primary at 0/3000000 on timeline 1
